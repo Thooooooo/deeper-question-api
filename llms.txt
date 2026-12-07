@@ -1,0 +1,75 @@
+# DEEPER Question API — Free Bilingual Deep Questions API (No Auth, CORS Enabled)
+
+> Free public JSON API serving 250 deep conversation questions in English and Vietnamese from the DEEPER game. Works like catfact.ninja: `GET https://game.dientuductho.com/api/question` returns one random question. No API key, no sign-up, CORS enabled for every origin, 60 requests per minute per IP.
+
+Good for: icebreakers, journaling prompts, couple/friend/family conversation apps, Discord/Telegram bots, language-learning apps (English ↔ Vietnamese), and practising `fetch()` with a real API.
+
+- No API key / no auth, HTTPS only, JSON (UTF-8)
+- CORS: `Access-Control-Allow-Origin: *` (call it straight from browser JavaScript)
+- 250 questions = 5 depth levels × 50; 10 categories: self, friendship, love, family, future, past, dreams, fear, life, growth
+- Levels: 1 Warm Up, 2 Personal, 3 Honest, 4 Deep, 5 Very Deep
+- Rate limit: 60 requests/minute/IP (HTTP 429 + `Retry-After` when exceeded)
+
+## Docs
+
+- [Human docs](https://game.dientuductho.com/api): endpoints, parameters, examples, "Try it" button
+- [Markdown docs](https://game.dientuductho.com/api/docs.md): the same docs as plain Markdown
+- [OpenAPI 3.1 spec](https://game.dientuductho.com/api/openapi.json): machine-readable description for agents and code generators
+- [Full text](https://game.dientuductho.com/llms-full.txt): docs plus all 250 questions (EN + VI) in one file
+
+## Endpoints
+
+- `GET /api/question` — one random question. Filters: `level` (1-5, comma separated), `category` (comma separated), `lang` (`en` or `vi`), `max_length`
+- `GET /api/questions` — paginated list, same filters plus `page` (default 1) and `limit` (1-50, default 10)
+- `GET /api/questions/{id}` — one question by id (1-250), accepts `lang`
+- `GET /api/levels` — the 5 levels with counts
+- `GET /api/categories` — the 10 categories with counts
+
+Example request: `https://game.dientuductho.com/api/question?level=4,5&category=love&lang=vi`
+
+Default response (both languages; `length` = characters in `question`):
+
+```json
+{"id":42,"level":1,"level_name":"Warm Up","category":"friendship","question":"What's the longest friendship you still hold onto today?","vi":"Tình bạn lâu năm nhất mà bạn vẫn còn giữ được cho đến hôm nay là bao lâu?","length":56}
+```
+
+With `?lang=vi` (only one language, plus `lang`):
+
+```json
+{"id":42,"level":1,"level_name":"Warm Up","category":"friendship","lang":"vi","question":"Tình bạn lâu năm nhất mà bạn vẫn còn giữ được cho đến hôm nay là bao lâu?","length":73}
+```
+
+Errors are JSON `{"error": "..."}`: 400 invalid parameter, 404 nothing matches, 429 rate limited.
+
+## Code
+
+```bash
+curl "https://game.dientuductho.com/api/question?lang=en"
+```
+
+```js
+const r = await fetch("https://game.dientuductho.com/api/question?category=love");
+const { question, vi } = await r.json();
+```
+
+```python
+import requests
+q = requests.get("https://game.dientuductho.com/api/question", params={"level": "3,4", "lang": "vi"}, timeout=10).json()
+print(q["question"])
+```
+
+## Tiếng Việt
+
+API công khai, miễn phí, **không cần API key**, bật CORS cho mọi trang web. Trả về 250 câu hỏi trò chuyện sâu của trò chơi DEEPER, mỗi câu có cả tiếng Anh (`question`) và tiếng Việt (`vi`).
+
+- Câu ngẫu nhiên: `GET https://game.dientuductho.com/api/question`
+- Chỉ lấy tiếng Việt: thêm `?lang=vi` (trường `question` khi đó là tiếng Việt)
+- Lọc theo cấp độ sâu: `level=1..5` (1 Làm quen, 2 Cá nhân, 3 Thật lòng, 4 Sâu, 5 Rất sâu), nhiều giá trị cách nhau bằng dấu phẩy
+- Lọc theo chủ đề: `category=love,family,...`
+- Danh sách có phân trang: `GET /api/questions?page=1&limit=50`
+- Giới hạn: 60 lần gọi mỗi phút cho mỗi IP
+
+## Optional
+
+- [DEEPER game](https://game.dientuductho.com/): the web game these questions come from
+- [Sitemap](https://game.dientuductho.com/sitemap.xml)

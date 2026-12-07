@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Question Card</title>
+<style>
+  body { font: 18px/1.5 system-ui, sans-serif; max-width: 640px; margin: 48px auto; padding: 0 16px; }
+  #q { font-size: 1.4rem; margin: 24px 0 8px; }
+  #vi { color: #666; }
+  button { font: inherit; padding: 8px 16px; }
+</style>
+</head>
+<body>
+<!-- Calls the API straight from the browser: CORS is enabled, no key needed. -->
+<button id="next">Next question</button>
+<p id="q"></p>
+<p id="vi"></p>
+<script>
+async function next() {
+  const res = await fetch("https://game.dientuductho.com/api/question");
+  const q = await res.json();
+  document.getElementById("q").textContent = q.question ?? q.error;
+  document.getElementById("vi").textContent = q.vi ?? "";
+}
+document.getElementById("next").addEventListener("click", next);
+next();
+</script>
+</body>
+</html>

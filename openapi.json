@@ -1,0 +1,190 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "DEEPER Question API",
+    "version": "1.0.0",
+    "summary": "Random deep conversation questions (English + Vietnamese) as JSON. Free, no key, CORS enabled.",
+    "description": "250 conversation questions from the DEEPER game (https://game.dientuductho.com), 5 depth levels x 50 questions, 10 categories, each in English and Vietnamese. Works like catfact.ninja: GET /api/question returns one random question. No authentication. CORS: Access-Control-Allow-Origin: *. Rate limit: 60 requests per minute per IP (429 with Retry-After when exceeded). Human docs: https://game.dientuductho.com/api . Markdown docs: https://game.dientuductho.com/api/docs.md . LLM summary: https://game.dientuductho.com/llms.txt"
+  },
+  "servers": [{ "url": "https://game.dientuductho.com", "description": "Production" }],
+  "externalDocs": { "description": "Human-readable documentation", "url": "https://game.dientuductho.com/api" },
+  "tags": [{ "name": "questions", "description": "DEEPER conversation questions" }],
+  "paths": {
+    "/api/question": {
+      "get": {
+        "operationId": "getRandomQuestion",
+        "summary": "Get one random question",
+        "description": "Returns one random question matching the optional filters. Without `lang` the object has both `question` (English) and `vi` (Vietnamese). With `lang` it has only `question` in that language plus `lang`. `length` is always the character count of `question`.",
+        "tags": ["questions"],
+        "parameters": [
+          { "$ref": "#/components/parameters/level" },
+          { "$ref": "#/components/parameters/category" },
+          { "$ref": "#/components/parameters/lang" },
+          { "$ref": "#/components/parameters/max_length" }
+        ],
+        "responses": {
+          "200": {
+            "description": "A random question",
+            "headers": { "$ref": "#/components/headers/RateLimitSet" },
+            "content": {
+              "application/json": {
+                "schema": { "$ref": "#/components/schemas/Question" },
+                "examples": {
+                  "both": { "summary": "Default (both languages)", "value": { "id": 42, "level": 1, "level_name": "Warm Up", "category": "friendship", "question": "What's the longest friendship you still hold onto today?", "vi": "Tình bạn lâu năm nhất mà bạn vẫn còn giữ được cho đến hôm nay là bao lâu?", "length": 56 } },
+                  "vi": { "summary": "lang=vi", "value": { "id": 42, "level": 1, "level_name": "Warm Up", "category": "friendship", "lang": "vi", "question": "Tình bạn lâu năm nhất mà bạn vẫn còn giữ được cho đến hôm nay là bao lâu?", "length": 73 } }
+                }
+              }
+            }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/questions": {
+      "get": {
+        "operationId": "listQuestions",
+        "summary": "List questions (paginated)",
+        "description": "All questions matching the filters, ordered by id, paginated like catfact.ninja /facts. Use page and limit (max 50). Total is 250 without filters.",
+        "tags": ["questions"],
+        "parameters": [
+          { "$ref": "#/components/parameters/level" },
+          { "$ref": "#/components/parameters/category" },
+          { "$ref": "#/components/parameters/lang" },
+          { "$ref": "#/components/parameters/max_length" },
+          { "name": "page", "in": "query", "description": "Page number, starting at 1.", "schema": { "type": "integer", "minimum": 1, "default": 1 } },
+          { "name": "limit", "in": "query", "description": "Questions per page.", "schema": { "type": "integer", "minimum": 1, "maximum": 50, "default": 10 } }
+        ],
+        "responses": {
+          "200": {
+            "description": "One page of questions",
+            "headers": { "$ref": "#/components/headers/RateLimitSet" },
+            "content": { "application/json": { "schema": { "$ref": "#/components/schemas/QuestionPage" } } }
+          },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/questions/{id}": {
+      "get": {
+        "operationId": "getQuestionById",
+        "summary": "Get one question by id",
+        "tags": ["questions"],
+        "parameters": [
+          { "name": "id", "in": "path", "required": true, "description": "Question id, 1-250.", "schema": { "type": "integer", "minimum": 1, "maximum": 250 } },
+          { "$ref": "#/components/parameters/lang" }
+        ],
+        "responses": {
+          "200": { "description": "The question", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Question" } } } },
+          "400": { "$ref": "#/components/responses/BadRequest" },
+          "404": { "$ref": "#/components/responses/NotFound" },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/levels": {
+      "get": {
+        "operationId": "listLevels",
+        "summary": "List the 5 depth levels with question counts",
+        "tags": ["questions"],
+        "responses": {
+          "200": {
+            "description": "Levels",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "type": "object", "required": ["level", "name", "count"], "properties": { "level": { "type": "integer" }, "name": { "type": "string" }, "count": { "type": "integer" } } } } } } } }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    },
+    "/api/categories": {
+      "get": {
+        "operationId": "listCategories",
+        "summary": "List the 10 categories with question counts",
+        "tags": ["questions"],
+        "responses": {
+          "200": {
+            "description": "Categories",
+            "content": { "application/json": { "schema": { "type": "object", "required": ["data"], "properties": { "data": { "type": "array", "items": { "type": "object", "required": ["category", "count"], "properties": { "category": { "type": "string" }, "count": { "type": "integer" } } } } } } } }
+          },
+          "429": { "$ref": "#/components/responses/TooManyRequests" }
+        }
+      }
+    }
+  },
+  "components": {
+    "parameters": {
+      "level": {
+        "name": "level", "in": "query", "style": "form", "explode": false,
+        "description": "Depth level(s), comma separated: 1 Warm Up, 2 Personal, 3 Honest, 4 Deep, 5 Very Deep. Example: level=4,5",
+        "schema": { "type": "array", "items": { "type": "integer", "enum": [1, 2, 3, 4, 5] } }
+      },
+      "category": {
+        "name": "category", "in": "query", "style": "form", "explode": false,
+        "description": "Category or categories, comma separated, case-insensitive. Example: category=love,family",
+        "schema": { "type": "array", "items": { "type": "string", "enum": ["self", "friendship", "love", "family", "future", "past", "dreams", "fear", "life", "growth"] } }
+      },
+      "lang": {
+        "name": "lang", "in": "query",
+        "description": "Return only one language. Omit to get both `question` (English) and `vi` (Vietnamese).",
+        "schema": { "type": "string", "enum": ["en", "vi"] }
+      },
+      "max_length": {
+        "name": "max_length", "in": "query",
+        "description": "Only questions whose `question` text has at most this many characters.",
+        "schema": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "headers": {
+      "RateLimitSet": {
+        "X-RateLimit-Limit": { "description": "Requests allowed per minute per IP (60).", "schema": { "type": "integer" } },
+        "X-RateLimit-Remaining": { "description": "Requests left in the current window.", "schema": { "type": "integer" } }
+      }
+    },
+    "schemas": {
+      "Question": {
+        "type": "object",
+        "required": ["id", "level", "level_name", "category", "question", "length"],
+        "properties": {
+          "id": { "type": "integer", "minimum": 1, "maximum": 250 },
+          "level": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "level_name": { "type": "string", "enum": ["Warm Up", "Personal", "Honest", "Deep", "Very Deep"] },
+          "category": { "type": "string" },
+          "lang": { "type": "string", "enum": ["en", "vi"], "description": "Present only when the request had `lang`." },
+          "question": { "type": "string", "description": "English text by default; the requested language when `lang` is set." },
+          "vi": { "type": "string", "description": "Vietnamese text. Present only when the request had no `lang`." },
+          "length": { "type": "integer", "description": "Character count of `question`." }
+        }
+      },
+      "QuestionPage": {
+        "type": "object",
+        "required": ["current_page", "per_page", "total", "last_page", "from", "to", "next_page_url", "prev_page_url", "data"],
+        "properties": {
+          "current_page": { "type": "integer" },
+          "per_page": { "type": "integer" },
+          "total": { "type": "integer" },
+          "last_page": { "type": "integer" },
+          "from": { "type": ["integer", "null"] },
+          "to": { "type": ["integer", "null"] },
+          "next_page_url": { "type": ["string", "null"] },
+          "prev_page_url": { "type": ["string", "null"] },
+          "data": { "type": "array", "items": { "$ref": "#/components/schemas/Question" } }
+        }
+      },
+      "Error": {
+        "type": "object", "required": ["error"],
+        "properties": { "error": { "type": "string", "description": "Human-readable message, including the allowed values." } }
+      }
+    },
+    "responses": {
+      "BadRequest": { "description": "Invalid parameter value", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "Invalid level: use 1-5, comma separated (e.g. level=3,4)" } } } },
+      "NotFound": { "description": "No matching question", "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "No question matches these filters" } } } },
+      "TooManyRequests": {
+        "description": "More than 60 requests in the last minute from this IP",
+        "headers": { "Retry-After": { "description": "Seconds to wait.", "schema": { "type": "integer" } } },
+        "content": { "application/json": { "schema": { "$ref": "#/components/schemas/Error" }, "example": { "error": "Too many requests: limit is 60 per minute per IP. Retry after 12 seconds." } } }
+      }
+    }
+  }
+}
